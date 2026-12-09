@@ -323,6 +323,22 @@ class TestNeed(unittest.TestCase):
         self.assertIn("分享", line)
         self.assertIn("字", line)
 
+    def test_uncertain_asks_instead_of_guessing(self):
+        from aiaccent import needs as N
+        cls = N.classify("我今天好累 但是还好")
+        self.assertLess(cls["confidence"], N.MIN_CONFIDENCE)
+        self.assertTrue(cls["alt"], "两类咬得紧时应该记下次选")
+        line = N.card_line(cls)
+        self.assertIn("判不准", line)
+        self.assertIn("确认", line)
+        self.assertNotIn("想要什么", line.split("『")[0][-6:] or "")
+
+    def test_no_cue_is_literal(self):
+        from aiaccent import needs as N
+        cls = N.classify("你在吗")
+        self.assertIsNone(cls["alt"])
+        self.assertEqual(N.card_line(cls), "这一句按字面回就行，别替他脑补动机。")
+
 
 if __name__ == "__main__":
     unittest.main()

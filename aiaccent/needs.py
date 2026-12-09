@@ -107,13 +107,16 @@ def classify(text):
             evidence[need] = hits
 
     if not scores:
-        need, conf = DEFAULT, 0.0
+        need, conf, top_need, alt = DEFAULT, 0.0, None, None
     else:
         ranked = sorted(scores.items(), key=lambda kv: -kv[1])
         top, top_score = ranked[0]
-        second = ranked[1][1] if len(ranked) > 1 else 0
+        second_need, second = ranked[1] if len(ranked) > 1 else (None, 0)
         need = top
         conf = round(top_score / (top_score + second + 1.0), 2)
+        # 判不准分两种：有线索但两类咬得紧（该问一句），一条线索都没有（该按字面回）
+        top_need = top
+        alt = second_need if (conf < MIN_CONFIDENCE and second > 0) else None
         if conf < MIN_CONFIDENCE:
             need = DEFAULT
 
@@ -125,7 +128,12 @@ def classify(text):
         "evidence": evidence.get(need) or evidence.get(top) if scores else [],
         "band": spec["band"],
         "taboos": spec["taboos"],
-        "note": ("字面陈述为主，别过度解读" if conf < MIN_CONFIDENCE
+        "top_need": top_need,
+        "top_zh": NEEDS[top_need]["zh"] if top_need else "",
+        "alt": alt,
+        "alt_zh": NEEDS[alt]["zh"] if alt else "",
+        "note": ("判不准：一句话确认理解，别猜" if alt
+                 else "字面陈述为主，别过度解读" if conf < MIN_CONFIDENCE
                  else "按这个需求回，但形状带只是默认值，明显不对就按字面来"),
     }
 
@@ -179,6 +187,13 @@ def check(reply, need):
 def card_line(cls):
     """把一次判定压成一行可直接贴进 prompt 的指令。置信度低就明说别硬猜。"""
     if cls["confidence"] < MIN_CONFIDENCE:
+        if cls.get("alt"):
+            # 有线索但咬得紧：别猜，问一句。问法由模型自己组织，但必须给出"我理解成什么"
+            return ("这一句判不准：可能是%s，也可能是%s（置信度 %.2f）。"
+                    "别猜也别装作懂了——用一句话把你理解成的意思说出来让他确认，"
+                    "15 字以内，措辞自己组织（要给出你的理解，不是把问题整个推回去问"
+                    "『你想要什么』）。"
+                    % (cls.get("top_zh") or cls["zh"], cls["alt_zh"], cls["confidence"]))
         return "这一句按字面回就行，别替他脑补动机。"
     b = cls.get("band") or {}
     bits = []
@@ -197,7 +212,12 @@ def card_line(cls):
 def explain(text):
     """一句话判定的可读版（给 CLI 用）。"""
     r = classify(text)
-    lines = ["%s（置信度 %.2f）" % (r["zh"], r["confidence"])]
+    if r["alt"]:
+        head = "可能是%s，也可能是%s（置信度 %.2f）" % (
+            r["top_zh"], r["alt_zh"], r["confidence"])
+    else:
+        head = "%s（置信度 %.2f）" % (r["zh"], r["confidence"])
+    lines = [head]
     if r["evidence"]:
         lines.append("命中：" + "、".join(dict.fromkeys(r["evidence"])))
     b = r["band"]
