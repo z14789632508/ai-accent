@@ -502,6 +502,7 @@ aiaccent compare-provider prompts.jsonl \
 | [`experiments/06_validate.md`](experiments/06_validate.md) | **验收实验（预注册）**：C 对 A 盲测 34/36 = 94.4%（P1 通过），P2 泛化 0.27 |
 | [`experiments/07_validate.md`](experiments/07_validate.md) | 四臂 A/C/T/D：留出 49.39 → 5.43（P2 = 0.11）；人侧 T 对 A 34/36，P3 判据写坏、P4 失败；八条弃权判词指向行为层 |
 | [`experiments/08_relation.md`](experiments/08_relation.md) | 第三味药（交往规则：该损就损/被夸回敬/开玩笑地拒）：抽样对照，无指标可验收 |
+| [`experiments/09_need_bands.md`](experiments/09_need_bands.md) | 需求形状带第一次撞上真人：求知下限定错、机器越界集中在"太长"和"他在分享你在点评" |
 
 目前最大的空白在这里：**所有数字都在说"离人多远"，没有一个在说"改了之后离人近了多远"。**
 没有 06，`audit → prescribe → adapt` 就只是把 `Human Score` 换成了 `dev`，仍是同一个优化环。

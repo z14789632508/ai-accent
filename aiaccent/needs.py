@@ -42,7 +42,9 @@ NEEDS = {
         "zh": "求知",
         "cues": [(r"怎么(办|做|弄|写|用)|如何|为什么|是什么|啥意思|区别|原理|能不能|可不可以", 2),
                  (r"教程|步骤|配置|报错|代码|参数|版本", 1)],
-        "band": {"min_chars": 20, "forbid": []},
+        # 下限别按"助手该给多少字"拍，按真人聊天拍：QQ 私聊里求知类回复
+        # p50 只有 7 字、p90 11 字（320 对真人语料）。定 20 字会把真人判成越界。
+        "band": {"min_chars": 8, "forbid": []},
         "taboos": ["不要寒暄和「希望有帮助」", "不要只给一句结论就结束"],
     },
     "share": {
@@ -84,7 +86,7 @@ APOLOGY_RE = re.compile(r"抱歉|对不起|不好意思")
 HEDGE_RE = re.compile(r"不过|其实|可能|大概|仅供参考|从另一个角度看")
 EVALUATE_RE = re.compile(r"挺好的|不错[，,]|但是|不过你")
 EXPLAIN_RE = re.compile(r"因为|原因是|本质|原理")
-RECOMMEND_RE = re.compile(r"选|推荐|建议|就用|直接上")
+RECOMMEND_RE = re.compile(r"选|推荐|建议|就用|直接上|还是.{1,6}吧|我觉得.{1,8}更")
 
 
 def classify(text):
