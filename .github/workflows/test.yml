@@ -1,4 +1,4 @@
-﻿name: test
+name: test
 
 on:
   push:
@@ -26,4 +26,6 @@ jobs:
           python -m aiaccent audit examples/sample.jsonl --register chat
           python -m aiaccent audit examples/sample.jsonl --register chat --ci --ci-reps 50
           python -m aiaccent adapt examples/sample.jsonl --max-rel 1
+          python -m aiaccent adapt examples/sample.jsonl --need "这两个我选哪个好啊"
+          python -m aiaccent need "算了，没意思" --reply "我理解你的感受，建议你先休息一下"
           python -m aiaccent echo examples/pairs.jsonl --show 0

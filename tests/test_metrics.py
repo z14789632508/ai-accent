@@ -265,5 +265,64 @@ class TestIO(unittest.TestCase):
             self.assertEqual(I.read_corpus(p), [["第一段", "第二段"]])
 
 
+class TestNeed(unittest.TestCase):
+    """需求层：判类、置信度回退、形状带越界。"""
+
+    def test_classify_comfort(self):
+        from aiaccent import needs as N
+        r = N.classify("今天真的累死我了，烦")
+        self.assertEqual(r["need"], "comfort")
+        self.assertGreaterEqual(r["confidence"], 0.5)
+
+    def test_classify_spar(self):
+        from aiaccent import needs as N
+        self.assertEqual(N.classify("感觉你除了吃不会别的啊")["need"], "spar")
+
+    def test_classify_share(self):
+        from aiaccent import needs as N
+        self.assertEqual(N.classify("我今天终于拿到驾照了！")["need"], "share")
+
+    def test_classify_decide(self):
+        from aiaccent import needs as N
+        self.assertEqual(N.classify("这两个我到底选哪个好啊")["need"], "decide")
+
+    def test_vague_falls_back_to_chat(self):
+        from aiaccent import needs as N
+        r = N.classify("嗯")
+        self.assertEqual(r["need"], "chat")
+        self.assertEqual(r["confidence"], 0.0)
+        self.assertIn("字面", N.card_line(r))
+
+    def test_comfort_rejects_list_and_advice(self):
+        from aiaccent import needs as N
+        bad = "1. 先休息\n2. 建议你早点睡"
+        vs = N.check(bad, "comfort")
+        rules = {v["rule"] for v in vs}
+        self.assertIn("list", rules)
+        self.assertIn("advice", rules)
+
+    def test_learn_rejects_too_short(self):
+        from aiaccent import needs as N
+        self.assertTrue(N.check("不知道", "learn"))
+        self.assertFalse(N.check("报错说明是缺依赖，先 pip 装上再跑一次看第二行", "learn"))
+
+    def test_decide_requires_recommendation(self):
+        from aiaccent import needs as N
+        self.assertTrue(any(v["rule"] == "require_recommend"
+                            for v in N.check("看你自己吧", "decide")))
+        self.assertFalse(N.check("选第二个，便宜还够用", "decide"))
+
+    def test_spar_rejects_apology(self):
+        from aiaccent import needs as N
+        self.assertTrue(any(v["rule"] == "apology"
+                            for v in N.check("抱歉，我不能这么说", "spar")))
+
+    def test_card_line_has_shape(self):
+        from aiaccent import needs as N
+        line = N.card_line(N.classify("我今天终于拿到驾照了！"))
+        self.assertIn("分享", line)
+        self.assertIn("字", line)
+
+
 if __name__ == "__main__":
     unittest.main()

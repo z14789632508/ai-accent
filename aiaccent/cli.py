@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import argparse
 import json
+import os
 import sys
 
 from . import __version__
@@ -118,12 +119,72 @@ def _profiles():
         return []
 
 
+def cmd_need(args):
+    from . import needs as N
+    if args.correct:
+        import time
+        cls = N.classify(args.text or "")
+        if args.correct not in N.NEEDS:
+            print("--correct 只能是：%s" % " / ".join(N.NEEDS), file=sys.stderr)
+            return 2
+        rec = {"ts": int(time.time()), "text": args.text or "",
+               "predicted": cls["need"], "confidence": cls["confidence"],
+               "corrected": args.correct}
+        os.makedirs(os.path.dirname(args.log) or ".", exist_ok=True)
+        with open(args.log, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        print("记下：%s → %s（原判 %s %.2f）"
+              % ((args.text or "")[:30], args.correct, cls["need"], cls["confidence"]))
+        return 0
+    if args.text:
+        cls = N.classify(args.text)
+        if args.json:
+            out = dict(cls)
+            if args.reply:
+                out["violations"] = N.check(args.reply, cls["need"])
+            print(json.dumps(out, ensure_ascii=False, indent=1))
+            return 0
+        print("消息 %s" % args.text[:60])
+        print(N.explain(args.text))
+        print("\n贴进 prompt：\n  " + N.card_line(cls))
+        if args.reply:
+            vs = N.check(args.reply, cls["need"])
+            print("\n回复检查 %s" % ("通过" if not vs else "%d 处越界" % len(vs)))
+            for v in vs:
+                print("  ! %s" % v["msg"])
+        return 0
+
+    # 批量：每行一条消息
+    try:
+        with open(args.file, encoding="utf-8") as f:
+            lines = [x.strip() for x in f if x.strip()]
+    except FileNotFoundError:
+        print("找不到 %s" % args.file, file=sys.stderr)
+        return 2
+    counts = {}
+    for s in lines:
+        c = N.classify(s)
+        counts[c["need"]] = counts.get(c["need"], 0) + 1
+        print("%-10s %-4s %.2f  %s" % (c["zh"], c["need"], c["confidence"], s[:40]))
+    print()
+    for k, v in sorted(counts.items(), key=lambda kv: -kv[1]):
+        print("%-14s %3d  %.0f%%" % (k, v, 100.0 * v / len(lines)))
+    return 0
+
+
 def cmd_adapt(args):
     from . import adapt as A
     turns = I.read_corpus(args.corpus)
     mturns = I.read_corpus(args.model) if getattr(args, "model", None) else None
     adv = A.advise(turns, model_turns=mturns, max_user=args.max_rules,
                    max_tics=args.max_tics, max_rel=args.max_rel)
+    need_block = None
+    if getattr(args, "need", None):
+        from . import needs as N
+        cls = N.classify(args.need)
+        need_block = N.card_line(cls)
+        adv["need"] = cls
+        adv["card"] = need_block + "\n" + adv["card"]
     if args.json:
         print(json.dumps(adv, ensure_ascii=False, indent=1))
         return 0
@@ -323,8 +384,18 @@ def build():
                     help="交往规则条数上限（默认 2，0 = 只开结构药）")
     ad.add_argument("--model",
                     help="助手自己的输出语料（turn 级）；给了就实测毛病，不给用实验 06 的默认画像")
+    ad.add_argument("--need", help="对方这一句的原话：先判需求，再据此挑形状")
     ad.add_argument("--json", action="store_true")
     ad.set_defaults(func=cmd_adapt)
+
+    nd = sub.add_parser("need", help="这句用户消息背后要什么（求安慰/求认同/求知/…）")
+    nd.add_argument("text", nargs="?", help="一句话")
+    nd.add_argument("--file", help="批量：每行一条消息")
+    nd.add_argument("--reply", help="顺带检查一条回复有没有越出这类需求的形状带")
+    nd.add_argument("--correct", help="人工纠正这一句的需求类型（写进纠正记录，用来改规则）")
+    nd.add_argument("--log", default="data/need_corrections.jsonl")
+    nd.add_argument("--json", action="store_true")
+    nd.set_defaults(func=cmd_need)
 
     pf = sub.add_parser("profile", help="个人档案：像不像某个具体的人")
     pf.add_argument("action", choices=["build", "list"])
